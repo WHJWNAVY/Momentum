@@ -173,6 +173,7 @@ private fun EntryProviderScope<Routes>.projectScreens(
 
         ProjectCalendar(
             state = state,
+            onAction = viewModel::onAction,
             onNavigateBack = { stack.removeLast() },
             onNavigateToDayInfo = { stack.add(Project.DayInfoView(it)) },
         )

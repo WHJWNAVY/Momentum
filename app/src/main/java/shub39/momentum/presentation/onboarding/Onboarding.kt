@@ -32,11 +32,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import shub39.momentum.R
 import shub39.momentum.core.data_classes.Theme
 import shub39.momentum.core.enums.AppTheme
 import shub39.momentum.presentation.onboarding.ui.components.AutoAnimation
@@ -72,7 +74,7 @@ fun Onboarding(onAction: (OnboardingAction) -> Unit, onNavigateBack: () -> Unit)
                             Spacer(modifier = Modifier.height(32.dp))
 
                             Text(
-                                text = "Create Montages Easily",
+                                text = stringResource(R.string.onboarding_montages_title),
                                 style =
                                     MaterialTheme.typography.titleLarge.copy(
                                         fontFamily = flexFontRounded()
@@ -81,7 +83,7 @@ fun Onboarding(onAction: (OnboardingAction) -> Unit, onNavigateBack: () -> Unit)
                             )
 
                             Text(
-                                text = "Get reminded to take a picture everyday.",
+                                text = stringResource(R.string.onboarding_montages_desc),
                                 textAlign = TextAlign.Center,
                             )
 
@@ -90,7 +92,7 @@ fun Onboarding(onAction: (OnboardingAction) -> Unit, onNavigateBack: () -> Unit)
                             Button(
                                 onClick = { scope.launch { pagerState.animateScrollToPage(1) } }
                             ) {
-                                Text(text = "Next")
+                                Text(text = stringResource(R.string.next))
                             }
                         }
                     }
@@ -104,7 +106,7 @@ fun Onboarding(onAction: (OnboardingAction) -> Unit, onNavigateBack: () -> Unit)
                             Spacer(modifier = Modifier.height(32.dp))
 
                             Text(
-                                text = "Convenient and Automatic",
+                                text = stringResource(R.string.onboarding_auto_title),
                                 style =
                                     MaterialTheme.typography.titleLarge.copy(
                                         fontFamily = flexFontRounded()
@@ -113,7 +115,7 @@ fun Onboarding(onAction: (OnboardingAction) -> Unit, onNavigateBack: () -> Unit)
                             )
 
                             Text(
-                                text = "Don't even think about storage or editing.",
+                                text = stringResource(R.string.onboarding_auto_desc),
                                 textAlign = TextAlign.Center,
                             )
 
@@ -122,7 +124,7 @@ fun Onboarding(onAction: (OnboardingAction) -> Unit, onNavigateBack: () -> Unit)
                             Button(
                                 onClick = { scope.launch { pagerState.animateScrollToPage(2) } }
                             ) {
-                                Text(text = "Next")
+                                Text(text = stringResource(R.string.next))
                             }
                         }
                     }
@@ -136,7 +138,7 @@ fun Onboarding(onAction: (OnboardingAction) -> Unit, onNavigateBack: () -> Unit)
                             Spacer(modifier = Modifier.height(32.dp))
 
                             Text(
-                                text = "Permissionless and Private",
+                                text = stringResource(R.string.onboarding_private_title),
                                 style =
                                     MaterialTheme.typography.titleLarge.copy(
                                         fontFamily = flexFontRounded()
@@ -145,8 +147,7 @@ fun Onboarding(onAction: (OnboardingAction) -> Unit, onNavigateBack: () -> Unit)
                             )
 
                             Text(
-                                text =
-                                    "No invasive permissions, Everything is processed on device!",
+                                text = stringResource(R.string.onboarding_private_desc),
                                 textAlign = TextAlign.Center,
                             )
 
@@ -158,7 +159,7 @@ fun Onboarding(onAction: (OnboardingAction) -> Unit, onNavigateBack: () -> Unit)
                                     onNavigateBack()
                                 }
                             ) {
-                                Text(text = "Done")
+                                Text(text = stringResource(R.string.done))
                             }
                         }
                     }

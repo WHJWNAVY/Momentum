@@ -17,6 +17,7 @@
 package shub39.momentum.presentation.project
 
 import android.content.Context
+import android.net.Uri
 import shub39.momentum.core.data_classes.AlarmData
 import shub39.momentum.core.data_classes.CameraOptions
 import shub39.momentum.core.data_classes.Day
@@ -38,6 +39,12 @@ sealed interface ProjectAction {
     data class OnDeleteProject(val project: Project) : ProjectAction
 
     data class OnUpsertDay(val day: Day, val isNewImage: Boolean = false) : ProjectAction
+
+    data class OnImportPhotos(val images: List<Uri>) : ProjectAction
+
+    data object OnCancelPhotoImport : ProjectAction
+
+    data object OnClearPhotoImport : ProjectAction
 
     data class OnDeleteDay(val day: Day) : ProjectAction
 

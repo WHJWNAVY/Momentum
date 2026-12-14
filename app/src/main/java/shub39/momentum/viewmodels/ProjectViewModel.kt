@@ -18,6 +18,7 @@ package shub39.momentum.viewmodels
 
 import android.util.Log
 import androidx.compose.ui.util.fastForEachIndexed
+import androidx.core.net.toFile
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +28,8 @@ import androidx.media3.exoplayer.ExoPlayer.Builder
 import androidx.media3.exoplayer.ExoPlayer.REPEAT_MODE_ALL
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.toAndroidUri
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -56,6 +60,8 @@ import shub39.momentum.core.interfaces.ProjectRepository
 import shub39.momentum.core.interfaces.ProjectSelection
 import shub39.momentum.data.ImageHandler
 import shub39.momentum.data.MontageHandler
+import shub39.momentum.data.availablePhotoDate
+import shub39.momentum.presentation.project.PhotoImportState
 import shub39.momentum.presentation.project.ProjectAction
 import shub39.momentum.presentation.project.ProjectState
 import shub39.momentum.presentation.project.ScanState
@@ -83,6 +89,7 @@ class ProjectViewModel(
 
     /** The only state without a persistent owner: in-flight montages and face scans. */
     private val ephemeral = MutableStateFlow(ProjectEphemeral())
+    private var cancelPhotoImport = false
 
     private val content: Flow<ProjectContent> =
         selection.selectedProjectId.flatMapLatest { projectId ->
@@ -111,6 +118,7 @@ class ProjectViewModel(
                     montage = ephemeral.montage,
                     montageConfig = content.montageConfig,
                     scanState = ephemeral.scanState,
+                    photoImport = ephemeral.photoImport,
                 )
             }
             .stateIn(
@@ -175,6 +183,114 @@ class ProjectViewModel(
                         repository.upsertDay(action.day)
                     }
                 }
+
+            is OnImportPhotos -> {
+                val projectId = selection.selectedProjectId.value ?: return
+                if (
+                    action.images.isEmpty() || ephemeral.value.photoImport != PhotoImportState.Idle
+                ) {
+                    return
+                }
+                cancelPhotoImport = false
+                ephemeral.update {
+                    it.copy(photoImport = PhotoImportState.Processing(0, action.images.size))
+                }
+                viewModelScope.launch {
+                    var imported = 0
+                    var skipped = 0
+                    var failed = 0
+                    try {
+                        val occupiedDates =
+                            repository
+                                .getDaysByProjectId(projectId)
+                                .first()
+                                .map { it.date }
+                                .toMutableSet()
+                        for ((index, uri) in action.images.withIndex()) {
+                            if (cancelPhotoImport) break
+                            if (selection.selectedProjectId.value != projectId) return@launch
+
+                            try {
+                                val photoDate =
+                                    withContext(Dispatchers.IO) { imageHandler.getPhotoDate(uri) }
+                                val date =
+                                    availablePhotoDate(photoDate, occupiedDates, LocalDate.now())
+                                if (date == null) {
+                                    skipped++
+                                } else {
+                                    val day =
+                                        Day(
+                                            projectId = projectId,
+                                            image = uri.toString(),
+                                            comment = null,
+                                            date = date,
+                                            isFavorite = false,
+                                        )
+                                    val faceData = faceDetector.getFaceDataFromUri(uri)
+                                    val copiedImageUri =
+                                        withContext(Dispatchers.IO) {
+                                            imageHandler.copyImageToAppData(day)
+                                        }
+                                    check(
+                                        copiedImageUri.toFile().let { it.isFile && it.length() > 0 }
+                                    )
+                                    repository.upsertDay(
+                                        day.copy(
+                                            faceData = faceData,
+                                            image = copiedImageUri.toString(),
+                                        )
+                                    )
+                                    occupiedDates.add(date)
+                                    imported++
+                                }
+                            } catch (exception: CancellationException) {
+                                throw exception
+                            } catch (exception: Exception) {
+                                Log.e("ProjectViewModel", "Could not import photo", exception)
+                                failed++
+                            }
+
+                            ephemeral.update {
+                                val progress = it.photoImport as? PhotoImportState.Processing
+                                if (progress == null) it
+                                else it.copy(photoImport = progress.copy(processed = index + 1))
+                            }
+                        }
+                    } catch (exception: CancellationException) {
+                        throw exception
+                    } catch (exception: Exception) {
+                        Log.e("ProjectViewModel", "Could not import photos", exception)
+                        failed += action.images.size - imported - skipped - failed
+                    } finally {
+                        if (selection.selectedProjectId.value == projectId) {
+                            ephemeral.update {
+                                it.copy(
+                                    photoImport =
+                                        PhotoImportState.Done(
+                                            imported,
+                                            skipped,
+                                            failed,
+                                            action.images.size - imported - skipped - failed,
+                                        )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            OnCancelPhotoImport -> {
+                cancelPhotoImport = true
+                ephemeral.update {
+                    val progress = it.photoImport as? PhotoImportState.Processing
+                    if (progress == null) it
+                    else it.copy(photoImport = progress.copy(isCancelling = true))
+                }
+            }
+
+            OnClearPhotoImport -> {
+                ephemeral.update { it.copy(photoImport = PhotoImportState.Idle) }
+            }
 
             is OnCreateMontage ->
                 viewModelScope.launch {
@@ -356,4 +472,5 @@ private data class ProjectContent(
 private data class ProjectEphemeral(
     val montage: MontageState = MontageState.ProcessingImages(),
     val scanState: ScanState = ScanState.Idle,
+    val photoImport: PhotoImportState = PhotoImportState.Idle,
 )

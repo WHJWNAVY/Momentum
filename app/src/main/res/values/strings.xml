@@ -88,4 +88,20 @@
     <string name="import_str">Import</string>
     <string name="backup_caution">Update the app before creating any backups</string>
     <string name="select_time">Select Time</string>
+    <string name="import_photos">Import photos by date</string>
+    <string name="photo_import_result">Imported %1$d photos; skipped %2$d (existing, duplicate, missing or future date); failed %3$d.</string>
+    <string name="photo_import_stopped">Import stopped: imported %1$d, skipped %2$d, failed %3$d, not processed %4$d.</string>
+    <string name="photo_import_stopping">Stopping…</string>
+    <string name="next">Next</string>
+    <string name="onboarding_montages_title">Create Montages Easily</string>
+    <string name="onboarding_montages_desc">Get reminded to take a picture everyday.</string>
+    <string name="onboarding_auto_title">Convenient and Automatic</string>
+    <string name="onboarding_auto_desc">Don\'t even think about storage or editing.</string>
+    <string name="onboarding_private_title">Permissionless and Private</string>
+    <string name="onboarding_private_desc">No invasive permissions, Everything is processed on device!</string>
+    <string name="system_default">System Default</string>
+    <string name="license">License</string>
+    <string name="license_gpl">GPL-3.0 License</string>
+    <string name="github_support">Support me through GitHub</string>
+    <string name="developer">Developer</string>
 </resources>

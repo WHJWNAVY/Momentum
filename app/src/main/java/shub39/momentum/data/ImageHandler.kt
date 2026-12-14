@@ -18,17 +18,48 @@ package shub39.momentum.data
 
 import android.content.Context
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.core.net.toFile
 import androidx.core.net.toUri
+import androidx.exifinterface.media.ExifInterface
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.toAndroidUri
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.time.Clock
 import org.koin.core.annotation.Single
 import shub39.momentum.core.data_classes.Day
 
 @Single
 class ImageHandler(private val context: Context) {
+    fun getPhotoDate(uri: Uri): LocalDate? {
+        val resolver = context.contentResolver
+        val exifDates =
+            runCatching {
+                    resolver.openInputStream(uri)?.use { input ->
+                        val exif = ExifInterface(input)
+                        exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL) to
+                            exif.getAttribute(ExifInterface.TAG_DATETIME_DIGITIZED)
+                    }
+                }
+                .getOrNull()
+        val originalDate = parseExifDate(exifDates?.first) ?: parseExifDate(exifDates?.second)
+        if (originalDate != null) return originalDate
+
+        val dateTaken =
+            runCatching {
+                    resolver
+                        .query(uri, arrayOf(MediaStore.Images.Media.DATE_TAKEN), null, null, null)
+                        ?.use { cursor ->
+                            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0)
+                            else null
+                        }
+                }
+                .getOrNull()
+        return photoDateFromMetadata(null, null, dateTaken, ZoneId.systemDefault())
+    }
+
     fun copyImageToAppData(day: Day): Uri {
         val destDirectory = File(context.filesDir, day.projectId.toString())
         if (!destDirectory.exists()) destDirectory.mkdirs()

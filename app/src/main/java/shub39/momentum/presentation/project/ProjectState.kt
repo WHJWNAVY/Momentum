@@ -31,6 +31,16 @@ sealed interface ScanState {
     data object Done : ScanState
 }
 
+sealed interface PhotoImportState {
+    data object Idle : PhotoImportState
+
+    data class Processing(val processed: Int, val total: Int, val isCancelling: Boolean = false) :
+        PhotoImportState
+
+    data class Done(val imported: Int, val skipped: Int, val failed: Int, val unprocessed: Int) :
+        PhotoImportState
+}
+
 @Stable
 @Immutable
 data class ProjectState(
@@ -39,4 +49,5 @@ data class ProjectState(
     val montage: MontageState = MontageState.ProcessingImages(),
     val montageConfig: MontageConfig = MontageConfig(),
     val scanState: ScanState = ScanState.Idle,
+    val photoImport: PhotoImportState = PhotoImportState.Idle,
 )

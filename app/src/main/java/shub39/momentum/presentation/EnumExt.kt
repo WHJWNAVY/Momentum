@@ -16,6 +16,8 @@
  */
 package shub39.momentum.presentation
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import shub39.momentum.R
 import shub39.momentum.core.enums.AppTheme
 import shub39.momentum.core.enums.Fonts
@@ -29,6 +31,7 @@ fun AppTheme.toStringRes(): Int {
     }
 }
 
+@Composable
 fun Fonts.toDisplayString(): String {
     return when (this) {
         INTER -> "Inter"
@@ -38,7 +41,7 @@ fun Fonts.toDisplayString(): String {
         FIGTREE -> "Figtree"
         QUICKSAND -> "Quicksand"
         GOOGLE_SANS -> "Google Sans"
-        SYSTEM_DEFAULT -> "System Default"
+        SYSTEM_DEFAULT -> stringResource(R.string.system_default)
     }
 }
 

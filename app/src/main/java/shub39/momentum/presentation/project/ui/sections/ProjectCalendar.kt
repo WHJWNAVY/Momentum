@@ -16,6 +16,10 @@
  */
 package shub39.momentum.presentation.project.ui.sections
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,16 +31,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -64,6 +76,8 @@ import shub39.momentum.core.data_classes.Project
 import shub39.momentum.core.data_classes.Theme
 import shub39.momentum.core.enums.AppTheme
 import shub39.momentum.data.getPlaceholder
+import shub39.momentum.presentation.project.PhotoImportState
+import shub39.momentum.presentation.project.ProjectAction
 import shub39.momentum.presentation.project.ProjectState
 import shub39.momentum.presentation.shared.ExpressiveTopBar
 import shub39.momentum.presentation.shared.LazierBlur
@@ -78,33 +92,110 @@ import shub39.momentum.presentation.shared.photoEdgeBlur
 @Composable
 fun ProjectCalendar(
     state: ProjectState,
+    onAction: (ProjectAction) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToDayInfo: (Long) -> Unit,
 ) {
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val importing = state.photoImport is PhotoImportState.Processing
+    val startMonth =
+        minOf(
+            YearMonth.of(2025, 1),
+            state.days.minOfOrNull { YearMonth.from(LocalDate.ofEpochDay(it.date)) }
+                ?: YearMonth.now(),
+        )
     val calendarState =
         rememberCalendarState(
-            startMonth = YearMonth.of(2025, 1),
+            startMonth = startMonth,
             endMonth = YearMonth.now(),
             firstVisibleMonth = YearMonth.now(),
             outDateStyle = OutDateStyle.EndOfRow,
         )
+    val imagePicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) {
+            images ->
+            if (images.isNotEmpty()) onAction(ProjectAction.OnImportPhotos(images))
+        }
+
+    BackHandler(enabled = importing) { onAction(ProjectAction.OnCancelPhotoImport) }
+
+    LaunchedEffect(startMonth) { calendarState.startMonth = startMonth }
+
+    LaunchedEffect(state.photoImport) {
+        val result = state.photoImport as? PhotoImportState.Done ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(
+            message =
+                context.getString(
+                    if (result.unprocessed > 0) R.string.photo_import_stopped
+                    else R.string.photo_import_result,
+                    result.imported,
+                    result.skipped,
+                    result.failed,
+                    result.unprocessed,
+                ),
+            duration = SnackbarDuration.Long,
+        )
+        onAction(ProjectAction.OnClearPhotoImport)
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             ExpressiveTopBar(
                 title = {
                     Text(text = stringResource(R.string.calendar), fontFamily = flexFontEmphasis())
                 },
                 navigationIcon = {
-                    FilledTonalIconButton(onClick = onNavigateBack) {
+                    FilledTonalIconButton(onClick = onNavigateBack, enabled = !importing) {
                         Icon(
                             painter = painterResource(R.drawable.nav_arrow_back),
                             contentDescription = null,
                         )
                     }
                 },
+                actions = {
+                    val progress = state.photoImport as? PhotoImportState.Processing
+                    if (progress != null) {
+                        Text(
+                            text = "${progress.processed}/${progress.total}",
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                        CircularProgressIndicator(
+                            modifier = Modifier.padding(end = 16.dp).size(24.dp)
+                        )
+                        TextButton(
+                            enabled = !progress.isCancelling,
+                            onClick = { onAction(ProjectAction.OnCancelPhotoImport) },
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (progress.isCancelling) R.string.photo_import_stopping
+                                    else R.string.cancel
+                                )
+                            )
+                        }
+                    } else {
+                        FilledTonalIconButton(
+                            enabled =
+                                state.project != null && state.photoImport == PhotoImportState.Idle,
+                            onClick = {
+                                imagePicker.launch(
+                                    PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                                    )
+                                )
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.add_photo),
+                                contentDescription = stringResource(R.string.import_photos),
+                            )
+                        }
+                    }
+                },
             )
-        }
+        },
     ) { padding ->
         val today = LocalDate.now()
         VerticalCalendar(
@@ -157,7 +248,7 @@ fun ProjectCalendar(
                                 .fillMaxWidth()
                                 .padding(2.dp)
                                 .clip(CircleShape)
-                                .clickable(enabled = possibleDay) {
+                                .clickable(enabled = possibleDay && !importing) {
                                     onNavigateToDayInfo(day.date.toEpochDay())
                                 },
                         contentAlignment = Alignment.BottomCenter,
@@ -248,6 +339,6 @@ private fun Preview() {
     }
 
     MomentumTheme(theme = Theme(appTheme = AppTheme.DARK)) {
-        ProjectCalendar(state = state, onNavigateBack = {}, onNavigateToDayInfo = {})
+        ProjectCalendar(state = state, onAction = {}, onNavigateBack = {}, onNavigateToDayInfo = {})
     }
 }

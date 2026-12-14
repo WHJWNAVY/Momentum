@@ -110,8 +110,8 @@ fun About(versionName: String, onNavigateBack: () -> Unit, modifier: Modifier = 
                             contentDescription = null,
                         )
                     },
-                    content = { Text(text = "License") },
-                    supportingContent = { Text(text = "GPL-3.0 License") },
+                    content = { Text(text = stringResource(R.string.license)) },
+                    supportingContent = { Text(text = stringResource(R.string.license_gpl)) },
                     modifier =
                         Modifier.clip(detachedItemShape()).clickable {
                             showLicenseBottomSheet = true
@@ -157,7 +157,7 @@ private fun LazyListScope.engagementLinks(uriHandler: UriHandler) {
                     Icon(painter = painterResource(R.drawable.open_link), contentDescription = null)
                 },
                 content = { Text(text = "GitHub Sponsors") },
-                supportingContent = { Text(text = "Support me through GitHub") },
+                supportingContent = { Text(text = stringResource(R.string.github_support)) },
                 modifier =
                     Modifier.clip(endItemShape()).clickable {
                         uriHandler.openUri("https://github.com/sponsors/shub39")
@@ -267,7 +267,7 @@ private fun LazyListScope.aboutApp(versionName: String, uriHandler: UriHandler) 
                                     ),
                             )
                             Text(
-                                text = "Developer",
+                                text = stringResource(R.string.developer),
                                 style =
                                     MaterialTheme.typography.titleSmall.copy(
                                         color = MaterialTheme.colorScheme.tertiary
