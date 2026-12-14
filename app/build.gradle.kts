@@ -85,7 +85,11 @@ android {
             versionNameSuffix = "-play"
         }
 
-        create("foss") { dimension = "version" }
+        create("foss") {
+            dimension = "version"
+            applicationIdSuffix = ".wnavy"
+            versionNameSuffix = "-wnavy"
+        }
     }
 
     compileOptions {
