@@ -55,8 +55,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -120,11 +122,20 @@ fun DayInfo(
         }
 
     val pagerState =
-        key(range.first, range.last) {
+        key(selectedDate) {
             rememberPagerState(initialPage = (selectedDate - range.first).toInt()) {
                 (range.last - range.first).toInt() + 1
             }
         }
+    var previousRangeStart by remember(selectedDate) { mutableLongStateOf(range.first) }
+    SideEffect {
+        if (previousRangeStart != range.first) {
+            val currentDate = previousRangeStart + pagerState.currentPage
+            val page = (currentDate.coerceIn(range) - range.first).toInt()
+            pagerState.requestScrollToPage(page, pagerState.currentPageOffsetFraction)
+            previousRangeStart = range.first
+        }
+    }
 
     HorizontalPager(
         state = pagerState,
@@ -223,7 +234,7 @@ private fun DayInfoPage(
         onUpdateFavorite = {
             isFavorite = it
 
-            day?.let { day -> onAction(ProjectAction.OnUpsertDay(day.copy(isFavorite = it))) }
+            day?.let { day -> onAction(ProjectAction.OnUpdateDayFavorite(day, it)) }
         },
     )
 }
@@ -572,7 +583,7 @@ private fun DayInfoContent(
                             showCommentModal = false
 
                             day?.let { day ->
-                                onAction(ProjectAction.OnUpsertDay(day.copy(comment = comment)))
+                                onAction(ProjectAction.OnUpdateDayComment(day, comment))
                             }
                         },
                         modifier =

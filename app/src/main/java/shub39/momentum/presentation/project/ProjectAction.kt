@@ -40,6 +40,10 @@ sealed interface ProjectAction {
 
     data class OnUpsertDay(val day: Day, val isNewImage: Boolean = false) : ProjectAction
 
+    data class OnUpdateDayComment(val day: Day, val comment: String) : ProjectAction
+
+    data class OnUpdateDayFavorite(val day: Day, val isFavorite: Boolean) : ProjectAction
+
     data class OnImportPhotos(val images: List<Uri>) : ProjectAction
 
     data object OnCancelPhotoImport : ProjectAction

@@ -18,7 +18,6 @@ package shub39.momentum.viewmodels
 
 import android.util.Log
 import androidx.compose.ui.util.fastForEachIndexed
-import androidx.core.net.toFile
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -162,25 +161,40 @@ class ProjectViewModel(
                 }
 
             is OnDeleteDay ->
-                viewModelScope.launch {
-                    imageHandler.deleteDayImage(action.day)
-                    repository.deleteDay(action.day)
-                }
+                viewModelScope.launch { imageHandler.dayPhotoStore.removeDay(action.day) }
 
             is OnUpsertDay ->
                 viewModelScope.launch {
                     if (action.isNewImage) {
                         val uri = PlatformFile(action.day.image).toAndroidUri()
                         val faceData = faceDetector.getFaceDataFromUri(uri)
-                        val copiedImageUri = imageHandler.copyImageToAppData(action.day)
-
                         Log.d("ProjectViewModel", "faceData : $faceData")
 
-                        repository.upsertDay(
-                            action.day.copy(faceData = faceData, image = copiedImageUri.toString())
+                        imageHandler.dayPhotoStore.saveImage(
+                            action.day.copy(faceData = faceData),
+                            replace = true,
                         )
                     } else {
-                        repository.upsertDay(action.day)
+                        imageHandler.dayPhotoStore.updateDay(action.day) { current ->
+                            current.copy(
+                                comment = action.day.comment,
+                                isFavorite = action.day.isFavorite,
+                            )
+                        }
+                    }
+                }
+
+            is OnUpdateDayComment ->
+                viewModelScope.launch {
+                    imageHandler.dayPhotoStore.updateDay(action.day) { current ->
+                        current.copy(comment = action.comment)
+                    }
+                }
+
+            is OnUpdateDayFavorite ->
+                viewModelScope.launch {
+                    imageHandler.dayPhotoStore.updateDay(action.day) { current ->
+                        current.copy(isFavorite = action.isFavorite)
                     }
                 }
 
@@ -200,12 +214,6 @@ class ProjectViewModel(
                     var skipped = 0
                     var failed = 0
                     try {
-                        val occupiedDates =
-                            repository
-                                .getDaysByProjectId(projectId)
-                                .first()
-                                .map { it.date }
-                                .toMutableSet()
                         for ((index, uri) in action.images.withIndex()) {
                             if (cancelPhotoImport) break
                             if (selection.selectedProjectId.value != projectId) return@launch
@@ -214,8 +222,13 @@ class ProjectViewModel(
                                 val photoDate =
                                     withContext(Dispatchers.IO) { imageHandler.getPhotoDate(uri) }
                                 val date =
-                                    availablePhotoDate(photoDate, occupiedDates, LocalDate.now())
-                                if (date == null) {
+                                    availablePhotoDate(photoDate, emptySet(), LocalDate.now())
+                                if (
+                                    date == null ||
+                                        repository.getDaysByProjectId(projectId).first().any {
+                                            it.date == date
+                                        }
+                                ) {
                                     skipped++
                                 } else {
                                     val day =
@@ -227,21 +240,14 @@ class ProjectViewModel(
                                             isFavorite = false,
                                         )
                                     val faceData = faceDetector.getFaceDataFromUri(uri)
-                                    val copiedImageUri =
-                                        withContext(Dispatchers.IO) {
-                                            imageHandler.copyImageToAppData(day)
-                                        }
-                                    check(
-                                        copiedImageUri.toFile().let { it.isFile && it.length() > 0 }
-                                    )
-                                    repository.upsertDay(
-                                        day.copy(
-                                            faceData = faceData,
-                                            image = copiedImageUri.toString(),
+                                    if (
+                                        imageHandler.dayPhotoStore.saveImage(
+                                            day.copy(faceData = faceData),
+                                            replace = false,
                                         )
                                     )
-                                    occupiedDates.add(date)
-                                    imported++
+                                        imported++
+                                    else skipped++
                                 }
                             } catch (exception: CancellationException) {
                                 throw exception
@@ -439,7 +445,11 @@ class ProjectViewModel(
 
                                 val uri = PlatformFile(day.image).toAndroidUri()
                                 val faceData = faceDetector.getFaceDataFromUri(uri)
-                                repository.upsertDay(day.copy(faceData = faceData))
+                                imageHandler.dayPhotoStore.updateDay(day) { current ->
+                                    if (current.image == day.image)
+                                        current.copy(faceData = faceData)
+                                    else current
+                                }
                             }
                         }
                     } catch (e: Exception) {
