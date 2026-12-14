@@ -51,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +71,8 @@ import com.skydoves.landscapist.coil3.CoilImage
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import shub39.momentum.R
 import shub39.momentum.core.data_classes.Day
 import shub39.momentum.core.data_classes.Project
@@ -98,6 +101,7 @@ fun ProjectCalendar(
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val snackbarScope = rememberCoroutineScope()
     val importing = state.photoImport is PhotoImportState.Processing
     val startMonth =
         minOf(
@@ -124,7 +128,9 @@ fun ProjectCalendar(
 
     LaunchedEffect(state.photoImport) {
         val result = state.photoImport as? PhotoImportState.Done ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(
+        showPhotoImportResult(
+            snackbarScope = snackbarScope,
+            snackbarHostState = snackbarHostState,
             message =
                 context.getString(
                     if (result.unprocessed > 0) R.string.photo_import_stopped
@@ -134,9 +140,8 @@ fun ProjectCalendar(
                     result.failed,
                     result.unprocessed,
                 ),
-            duration = SnackbarDuration.Long,
+            onClear = { onAction(ProjectAction.OnClearPhotoImport) },
         )
-        onAction(ProjectAction.OnClearPhotoImport)
     }
 
     Scaffold(
@@ -312,6 +317,19 @@ fun ProjectCalendar(
                 }
             },
         )
+    }
+}
+
+internal fun showPhotoImportResult(
+    snackbarScope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
+    message: String,
+    onClear: () -> Unit,
+) {
+    onClear()
+    snackbarScope.launch {
+        snackbarHostState.currentSnackbarData?.dismiss()
+        snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
     }
 }
 
